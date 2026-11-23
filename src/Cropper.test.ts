@@ -7,7 +7,30 @@ const updateProps = (cropper: Cropper, props: Partial<CropperProps>) => {
   cropper.componentDidUpdate(prevProps)
 }
 
-const createCropper = () => {
+const createOwnerWindow = () => {
+  let nextTimerId = 1
+  const timers = new Map<number, ReturnType<typeof setTimeout>>()
+  return {
+    setTimeout: (callback: () => void, delay: number) => {
+      const id = nextTimerId++
+      timers.set(
+        id,
+        setTimeout(() => {
+          timers.delete(id)
+          callback()
+        }, delay)
+      )
+      return id
+    },
+    clearTimeout: (id: number) => {
+      clearTimeout(timers.get(id))
+      timers.delete(id)
+    },
+    removeEventListener: vi.fn(),
+  } as unknown as Window
+}
+
+const createCropper = (currentWindow: Window) => {
   const onCropComplete = vi.fn()
   const onCropAreaChange = vi.fn()
   const onInteractionStart = vi.fn()
@@ -22,7 +45,7 @@ const createCropper = () => {
     onInteractionStart,
     onInteractionEnd,
   })
-  cropper.currentWindow = { setTimeout, removeEventListener: vi.fn() } as unknown as Window
+  cropper.currentWindow = currentWindow
   cropper.currentDoc = { removeEventListener: vi.fn() } as unknown as Document
   cropper.containerRef = {
     addEventListener: vi.fn(),
@@ -50,7 +73,14 @@ const wheel = (cropper: Cropper, deltaY = -100) =>
     preventDefault: vi.fn(),
   } as unknown as WheelEvent)
 
-describe('Wheel crop completion', () => {
+describe.each(['global', 'owner'])('Wheel crop completion (%s window timers)', (timerWindow) => {
+  const setup = () =>
+    createCropper(
+      timerWindow === 'owner'
+        ? createOwnerWindow()
+        : ({ setTimeout, clearTimeout, removeEventListener: vi.fn() } as unknown as Window)
+    )
+
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => {
     vi.useRealTimers()
@@ -60,7 +90,7 @@ describe('Wheel crop completion', () => {
 
   test('keeps crop area live and completes once after the last wheel event', () => {
     const { cropper, onCropComplete, onCropAreaChange, onInteractionStart, onInteractionEnd } =
-      createCropper()
+      setup()
 
     wheel(cropper)
     expect(cropper.props.zoom).toBe(1.5)
@@ -98,7 +128,7 @@ describe('Wheel crop completion', () => {
   })
 
   test('does not complete rejected wheel events or unchanged zoom', () => {
-    const { cropper, onCropComplete, onInteractionStart } = createCropper()
+    const { cropper, onCropComplete, onInteractionStart } = setup()
     updateProps(cropper, { onWheelRequest: () => false })
     wheel(cropper)
     vi.runAllTimers()
@@ -114,12 +144,13 @@ describe('Wheel crop completion', () => {
   })
 
   test('flushes pending completion when scroll zoom is disabled and supports re-enabling it', () => {
-    const { cropper, onCropComplete, onInteractionStart } = createCropper()
+    const { cropper, onCropComplete, onInteractionStart, onInteractionEnd } = setup()
     wheel(cropper)
     updateProps(cropper, { zoomWithScroll: false })
     expect(onCropComplete).toHaveBeenCalledTimes(1)
     vi.runAllTimers()
     expect(onCropComplete).toHaveBeenCalledTimes(1)
+    expect(onInteractionEnd).not.toHaveBeenCalled()
     updateProps(cropper, { zoom: 2 })
     expect(onCropComplete).toHaveBeenCalledTimes(2)
 
@@ -129,12 +160,15 @@ describe('Wheel crop completion', () => {
     expect(onCropComplete).toHaveBeenCalledTimes(2)
     vi.runAllTimers()
     expect(onCropComplete).toHaveBeenCalledTimes(3)
+    expect(onInteractionEnd).toHaveBeenCalledExactlyOnceWith({ source: 'wheel' })
   })
 
-  test('cancels pending completion on unmount', () => {
-    const { cropper, onCropComplete, onInteractionEnd } = createCropper()
+  test('cancels pending wheel and resize completion on unmount', () => {
+    const { cropper, onCropComplete, onInteractionEnd } = setup()
     vi.stubGlobal('window', cropper.currentWindow)
     wheel(cropper)
+    vi.advanceTimersByTime(100)
+    cropper.recomputeCropPosition({ isResizeTriggered: true })
     cropper.componentWillUnmount()
     vi.runAllTimers()
     expect(onCropComplete).not.toHaveBeenCalled()
@@ -142,7 +176,7 @@ describe('Wheel crop completion', () => {
   })
 
   test('keeps drag completion immediate without a second wheel completion', () => {
-    const { cropper, onCropComplete } = createCropper()
+    const { cropper, onCropComplete } = setup()
     wheel(cropper)
     cropper.onDragStopped()
     expect(onCropComplete).toHaveBeenCalledTimes(1)
@@ -151,7 +185,7 @@ describe('Wheel crop completion', () => {
   })
 
   test('does not complete twice when a resize follows wheel zoom', () => {
-    const { cropper, onCropComplete } = createCropper()
+    const { cropper, onCropComplete } = setup()
     wheel(cropper)
     vi.advanceTimersByTime(100)
     cropper.recomputeCropPosition({ isResizeTriggered: true })
@@ -161,8 +195,21 @@ describe('Wheel crop completion', () => {
     expect(onCropComplete).toHaveBeenCalledTimes(1)
   })
 
+  test('completes once after the last resize recomputation', () => {
+    const { cropper, onCropComplete } = setup()
+    cropper.recomputeCropPosition({ isResizeTriggered: true })
+    vi.advanceTimersByTime(200)
+    cropper.recomputeCropPosition({ isResizeTriggered: true })
+    vi.advanceTimersByTime(249)
+    expect(onCropComplete).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(onCropComplete).toHaveBeenCalledTimes(1)
+    vi.runAllTimers()
+    expect(onCropComplete).toHaveBeenCalledTimes(1)
+  })
+
   test('defers a settled resize until the wheel burst also settles', () => {
-    const { cropper, onCropComplete } = createCropper()
+    const { cropper, onCropComplete } = setup()
     wheel(cropper)
     cropper.recomputeCropPosition({ isResizeTriggered: true })
     vi.advanceTimersByTime(200)

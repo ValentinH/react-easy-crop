@@ -207,7 +207,7 @@ class Cropper extends React.Component<CropperProps, State> {
     }
     this.resizeObserver?.disconnect()
     if (this.resizeEmitTimer) {
-      clearTimeout(this.resizeEmitTimer)
+      this.currentWindow.clearTimeout(this.resizeEmitTimer)
     }
     if (this.containerRef) {
       this.containerRef.removeEventListener('gesturestart', this.preventZoomSafari)
@@ -293,7 +293,7 @@ class Cropper extends React.Component<CropperProps, State> {
   clearScrollEvent = ({ shouldEmit = false } = {}) => {
     if (this.containerRef) this.containerRef.removeEventListener('wheel', this.onWheel)
     if (this.wheelTimer) {
-      clearTimeout(this.wheelTimer)
+      this.currentWindow?.clearTimeout(this.wheelTimer)
       this.wheelTimer = null
     }
     if (shouldEmit && this.hasPendingWheelCropComplete) {
@@ -647,7 +647,7 @@ class Cropper extends React.Component<CropperProps, State> {
     const newZoom = this.props.zoom - (pixelY * this.props.zoomSpeed) / 200
     const isFirstWheelEvent = this.wheelTimer === null
     if (this.wheelTimer) {
-      clearTimeout(this.wheelTimer)
+      this.currentWindow.clearTimeout(this.wheelTimer)
     }
     // Controlled zoom updates can synchronously recompute the crop, so mark the burst first.
     this.wheelTimer = this.currentWindow.setTimeout(() => {
@@ -738,7 +738,7 @@ class Cropper extends React.Component<CropperProps, State> {
 
   emitCropData = ({ shouldComplete = true } = {}) => {
     if (this.resizeEmitTimer) {
-      clearTimeout(this.resizeEmitTimer)
+      this.currentWindow?.clearTimeout(this.resizeEmitTimer)
       this.resizeEmitTimer = null
     }
 
@@ -814,7 +814,7 @@ class Cropper extends React.Component<CropperProps, State> {
   debouncedEmitCropData = () => {
     if (!this.currentWindow) return
     if (this.resizeEmitTimer) {
-      clearTimeout(this.resizeEmitTimer)
+      this.currentWindow.clearTimeout(this.resizeEmitTimer)
     }
     this.resizeEmitTimer = this.currentWindow.setTimeout(() => {
       this.emitCropData({ shouldComplete: this.wheelTimer === null })
