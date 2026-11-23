@@ -83,7 +83,6 @@ export type CropperProps = {
 
 type State = {
   cropSize: Size | null
-  hasWheelJustStarted: boolean
   mediaObjectFit: String | undefined
 }
 
@@ -136,6 +135,7 @@ class Cropper extends React.Component<CropperProps, State> {
   rafDragTimeout: number | null = null
   rafPinchTimeout: number | null = null
   wheelTimer: number | null = null
+  hasPendingWheelCropComplete = false
   resizeEmitTimer: number | null = null
   currentDoc: Document | null = typeof document !== 'undefined' ? document : null
   currentWindow: Window | null = typeof window !== 'undefined' ? window : null
@@ -146,7 +146,6 @@ class Cropper extends React.Component<CropperProps, State> {
 
   state: State = {
     cropSize: null,
-    hasWheelJustStarted: false,
     mediaObjectFit: undefined,
   }
 
@@ -246,7 +245,7 @@ class Cropper extends React.Component<CropperProps, State> {
     if (prevProps.zoomWithScroll !== this.props.zoomWithScroll && this.containerRef) {
       this.props.zoomWithScroll
         ? this.containerRef.addEventListener('wheel', this.onWheel, { passive: false })
-        : this.clearScrollEvent()
+        : this.clearScrollEvent({ shouldEmit: true })
     }
     if (prevProps.video !== this.props.video) {
       this.videoRef.current?.load()
@@ -291,11 +290,16 @@ class Cropper extends React.Component<CropperProps, State> {
     this.currentDoc.removeEventListener('scroll', this.onScroll)
   }
 
-  clearScrollEvent = () => {
+  clearScrollEvent = ({ shouldEmit = false } = {}) => {
     if (this.containerRef) this.containerRef.removeEventListener('wheel', this.onWheel)
     if (this.wheelTimer) {
       clearTimeout(this.wheelTimer)
+      this.wheelTimer = null
     }
+    if (shouldEmit && this.hasPendingWheelCropComplete) {
+      this.emitCropData()
+    }
+    this.hasPendingWheelCropComplete = false
   }
 
   onMediaLoad = () => {
@@ -641,24 +645,23 @@ class Cropper extends React.Component<CropperProps, State> {
     const point = Cropper.getMousePoint(e)
     const { pixelY } = normalizeWheel(e)
     const newZoom = this.props.zoom - (pixelY * this.props.zoomSpeed) / 200
-    this.setNewZoom(newZoom, point, { shouldUpdatePosition: true })
-
-    if (!this.state.hasWheelJustStarted) {
-      this.setState({ hasWheelJustStarted: true }, () =>
-        this.props.onInteractionStart?.({ source: 'wheel' })
-      )
-    }
-
+    const isFirstWheelEvent = this.wheelTimer === null
     if (this.wheelTimer) {
       clearTimeout(this.wheelTimer)
     }
-    this.wheelTimer = this.currentWindow.setTimeout(
-      () =>
-        this.setState({ hasWheelJustStarted: false }, () =>
-          this.props.onInteractionEnd?.({ source: 'wheel' })
-        ),
-      250
-    )
+    // Controlled zoom updates can synchronously recompute the crop, so mark the burst first.
+    this.wheelTimer = this.currentWindow.setTimeout(() => {
+      this.wheelTimer = null
+      if (this.hasPendingWheelCropComplete) {
+        this.emitCropData()
+      }
+      this.props.onInteractionEnd?.({ source: 'wheel' })
+    }, 250)
+
+    this.setNewZoom(newZoom, point, { shouldUpdatePosition: true })
+    if (isFirstWheelEvent) {
+      this.props.onInteractionStart?.({ source: 'wheel' })
+    }
   }
 
   getPointOnContainer = ({ x, y }: Point, containerTopLeft: Point): Point => {
@@ -733,7 +736,7 @@ class Cropper extends React.Component<CropperProps, State> {
     )
   }
 
-  emitCropData = () => {
+  emitCropData = ({ shouldComplete = true } = {}) => {
     if (this.resizeEmitTimer) {
       clearTimeout(this.resizeEmitTimer)
       this.resizeEmitTimer = null
@@ -743,7 +746,8 @@ class Cropper extends React.Component<CropperProps, State> {
     if (!cropData) return
 
     const { croppedAreaPercentages, croppedAreaPixels } = cropData
-    if (this.props.onCropComplete) {
+    this.hasPendingWheelCropComplete = !shouldComplete
+    if (shouldComplete && this.props.onCropComplete) {
       this.props.onCropComplete(croppedAreaPercentages, croppedAreaPixels)
     }
 
@@ -800,7 +804,7 @@ class Cropper extends React.Component<CropperProps, State> {
     if (isResizeTriggered) {
       this.debouncedEmitCropData()
     } else {
-      this.emitCropData()
+      this.emitCropData({ shouldComplete: this.wheelTimer === null })
     }
   }
 
@@ -813,7 +817,7 @@ class Cropper extends React.Component<CropperProps, State> {
       clearTimeout(this.resizeEmitTimer)
     }
     this.resizeEmitTimer = this.currentWindow.setTimeout(() => {
-      this.emitCropData()
+      this.emitCropData({ shouldComplete: this.wheelTimer === null })
     }, RESIZE_EMIT_DEBOUNCE_TIME)
   }
 
