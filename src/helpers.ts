@@ -283,6 +283,14 @@ export function rotateSize(width: number, height: number, rotation: number): Siz
   }
 }
 
+export function getLayoutSize(element: HTMLElement): Size {
+  const style = getComputedStyle(element)
+  return {
+    width: parseFloat(style.width) || 0,
+    height: parseFloat(style.height) || 0,
+  }
+}
+
 /**
  * Clamp value between min and max
  */

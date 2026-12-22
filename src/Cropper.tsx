@@ -20,6 +20,7 @@ import {
   getInitialCropFromCroppedAreaPercentages,
   classNames,
   clamp,
+  getLayoutSize,
 } from './helpers'
 import cssStyles from './styles.css?raw'
 
@@ -355,7 +356,8 @@ class Cropper extends React.Component<CropperProps, State> {
 
       if (mediaRef && this.containerRef) {
         this.containerRect = this.containerRef.getBoundingClientRect()
-        const containerAspect = this.containerRect.width / this.containerRect.height
+        const containerSize = getLayoutSize(this.containerRef)
+        const containerAspect = containerSize.width / containerSize.height
         const naturalWidth =
           this.imageRef.current?.naturalWidth || this.videoRef.current?.videoWidth || 0
         const naturalHeight =
@@ -376,7 +378,8 @@ class Cropper extends React.Component<CropperProps, State> {
     if (mediaRef && this.containerRef) {
       this.containerRect = this.containerRef.getBoundingClientRect()
       this.saveContainerPosition()
-      const containerAspect = this.containerRect.width / this.containerRect.height
+      const containerSize = getLayoutSize(this.containerRef)
+      const containerAspect = containerSize.width / containerSize.height
       const naturalWidth =
         this.imageRef.current?.naturalWidth || this.videoRef.current?.videoWidth || 0
       const naturalHeight =
@@ -400,24 +403,24 @@ class Cropper extends React.Component<CropperProps, State> {
             renderedMediaSize =
               containerAspect > mediaAspect
                 ? {
-                    width: this.containerRect.height * mediaAspect,
-                    height: this.containerRect.height,
+                    width: containerSize.height * mediaAspect,
+                    height: containerSize.height,
                   }
                 : {
-                    width: this.containerRect.width,
-                    height: this.containerRect.width / mediaAspect,
+                    width: containerSize.width,
+                    height: containerSize.width / mediaAspect,
                   }
             break
           case 'horizontal-cover':
             renderedMediaSize = {
-              width: this.containerRect.width,
-              height: this.containerRect.width / mediaAspect,
+              width: containerSize.width,
+              height: containerSize.width / mediaAspect,
             }
             break
           case 'vertical-cover':
             renderedMediaSize = {
-              width: this.containerRect.height * mediaAspect,
-              height: this.containerRect.height,
+              width: containerSize.height * mediaAspect,
+              height: containerSize.height,
             }
             break
         }
@@ -444,8 +447,8 @@ class Cropper extends React.Component<CropperProps, State> {
         : getCropSize(
             this.mediaSize.width,
             this.mediaSize.height,
-            this.containerRect.width,
-            this.containerRect.height,
+            containerSize.width,
+            containerSize.height,
             this.props.aspect,
             this.props.rotation
           )
