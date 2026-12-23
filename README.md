@@ -308,6 +308,9 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
     <td align="center"><a href="https://github.com/anomiex"><img src="https://avatars.githubusercontent.com/u/1030580?v=4?s=100" width="100px;" alt=""/><br /><sub><b>Brad Jorsch</b></sub></a><br /><a href="#infra-anomiex" title="Infrastructure (Hosting, Build-Tools, etc)">🚇</a></td>
     <td align="center"><a href="https://github.com/HyeryongChoi"><img src="https://avatars.githubusercontent.com/u/24777828?v=4?s=100" width="100px;" alt=""/><br /><sub><b>Hyeryong Choi</b></sub></a><br /><a href="https://github.com/ValentinH/react-easy-crop/commits?author=HyeryongChoi" title="Code">💻</a></td>
   </tr>
+  <tr>
+    <td align="center"><a href="https://bra31k.dev/"><img src="https://avatars.githubusercontent.com/u/17856612?v=4?s=100" width="100px;" alt=""/><br /><sub><b>Sergei Patrakeev</b></sub></a><br /><a href="https://github.com/ValentinH/react-easy-crop/commits?author=bra31k" title="Documentation">📖</a> <a href="https://github.com/ValentinH/react-easy-crop/commits?author=bra31k" title="Tests">⚠️</a> <a href="https://github.com/ValentinH/react-easy-crop/commits?author=bra31k" title="Code">💻</a></td>
+  </tr>
 </table>
 
 <!-- markdownlint-restore -->
