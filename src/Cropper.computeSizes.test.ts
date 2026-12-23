@@ -1,24 +1,66 @@
 import { vi } from 'vitest'
 import Cropper from './Cropper'
 
-describe('Cropper computeSizes', () => {
+const scaledRect = { left: 10, top: 7.5, width: 380, height: 285 }
+const fullRect = { left: 0, top: 0, width: 400, height: 300 }
+const borderBoxStyle = { boxSizing: 'border-box', width: '400px', height: '300px' }
+const paddedContentBoxStyle = {
+  boxSizing: 'content-box',
+  width: '320px',
+  height: '220px',
+  paddingLeft: '40px',
+  paddingRight: '40px',
+  paddingTop: '40px',
+  paddingBottom: '40px',
+  borderLeftWidth: '0px',
+  borderRightWidth: '0px',
+  borderTopWidth: '0px',
+  borderBottomWidth: '0px',
+}
+
+function mockContainer(rect: typeof fullRect) {
+  return { getBoundingClientRect: () => rect } as unknown as HTMLDivElement
+}
+
+function createCropper(rect: typeof fullRect, naturalWidth: number, naturalHeight: number) {
+  const cropper = new Cropper({
+    ...Cropper.defaultProps,
+    crop: { x: 0, y: 0 },
+    onCropChange: vi.fn(),
+  })
+  cropper.containerRef = mockContainer(rect)
+  cropper.imageRef = {
+    current: { naturalWidth, naturalHeight, offsetWidth: 400, offsetHeight: 300 },
+  } as React.RefObject<HTMLImageElement>
+  vi.spyOn(cropper, 'setState').mockReturnValue(undefined)
+  return cropper
+}
+
+describe('Cropper container size', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  test('uses the container layout size when the container is scaled by a transform', () => {
-    vi.stubGlobal('getComputedStyle', () => ({ width: '400px', height: '300px' }))
-    const cropper = new Cropper({
-      ...Cropper.defaultProps,
-      crop: { x: 0, y: 0 },
-      onCropChange: vi.fn(),
-    })
-    cropper.containerRef = {
-      getBoundingClientRect: () => ({ left: 10, top: 7.5, width: 380, height: 285 }),
-    } as unknown as HTMLDivElement
-    cropper.imageRef = {
-      current: { naturalWidth: 800, naturalHeight: 600, offsetWidth: 400, offsetHeight: 300 },
-    } as React.RefObject<HTMLImageElement>
-    vi.spyOn(cropper, 'setState').mockReturnValue(undefined)
+  test.each([
+    ['a border-box container scaled by a transform', borderBoxStyle, scaledRect, 800, 600],
+    ['a content-box container with padding', paddedContentBoxStyle, fullRect, 1600, 1200],
+  ])('uses the border-box layout size for %s', (_, style, rect, naturalWidth, naturalHeight) => {
+    vi.stubGlobal('getComputedStyle', () => style)
+    const cropper = createCropper(rect, naturalWidth, naturalHeight)
 
     expect(cropper.computeSizes()).toEqual({ width: 400, height: 300 })
+    expect(cropper.mediaSize).toMatchObject({ width: 400, height: 300 })
+  })
+
+  test('refreshes the container rect when the container position is saved', () => {
+    vi.stubGlobal('getComputedStyle', () => borderBoxStyle)
+    const cropper = createCropper(scaledRect, 800, 600)
+    cropper.computeSizes()
+
+    cropper.containerRef = mockContainer(fullRect)
+    cropper.saveContainerPosition()
+
+    expect(cropper.getPointOnContainer({ x: 200, y: 150 }, cropper.containerPosition)).toEqual({
+      x: 0,
+      y: 0,
+    })
   })
 })

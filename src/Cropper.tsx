@@ -376,7 +376,6 @@ class Cropper extends React.Component<CropperProps, State> {
     const mediaRef = this.imageRef.current || this.videoRef.current
 
     if (mediaRef && this.containerRef) {
-      this.containerRect = this.containerRef.getBoundingClientRect()
       this.saveContainerPosition()
       const containerSize = getLayoutSize(this.containerRef)
       const containerAspect = containerSize.width / containerSize.height
@@ -474,6 +473,7 @@ class Cropper extends React.Component<CropperProps, State> {
   saveContainerPosition = () => {
     if (this.containerRef) {
       const bounds = this.containerRef.getBoundingClientRect()
+      this.containerRect = bounds
       this.containerPosition = { x: bounds.left, y: bounds.top }
     }
   }
