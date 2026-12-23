@@ -283,6 +283,33 @@ export function rotateSize(width: number, height: number, rotation: number): Siz
   }
 }
 
+function sumPx(values: string[]) {
+  return values.reduce((sum, value) => sum + parseFloat(value), 0) || 0
+}
+
+export function getLayoutSize(element: HTMLElement): Size {
+  const style = getComputedStyle(element)
+  if (style.boxSizing === 'border-box') {
+    return { width: sumPx([style.width]), height: sumPx([style.height]) }
+  }
+  return {
+    width: sumPx([
+      style.width,
+      style.paddingLeft,
+      style.paddingRight,
+      style.borderLeftWidth,
+      style.borderRightWidth,
+    ]),
+    height: sumPx([
+      style.height,
+      style.paddingTop,
+      style.paddingBottom,
+      style.borderTopWidth,
+      style.borderBottomWidth,
+    ]),
+  }
+}
+
 /**
  * Clamp value between min and max
  */
