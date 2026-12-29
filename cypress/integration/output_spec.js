@@ -1,4 +1,5 @@
 import { getCroppedImg } from '../../docs/src/components/cropImage'
+import { outputExampleCode } from '../../docs/src/examples/code'
 import { computeCroppedArea } from '../../src/helpers'
 
 function png(width, height, blocks) {
@@ -42,6 +43,50 @@ function expectPixel(ctx, x, y, rgb) {
 }
 
 describe('Cropped output example', () => {
+  it('waits for a replacement image and its crop before exporting', () => {
+    const svg = (color) => ({
+      headers: { 'content-type': 'image/svg+xml' },
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300">
+        <rect width="400" height="300" fill="${color}" />
+      </svg>`,
+    })
+    let release
+    const pending = new Promise((resolve) => {
+      release = resolve
+    })
+    cy.intercept('/red.svg', svg('red'))
+    cy.intercept('/blue.svg', (req) => pending.then(() => req.reply(svg('blue'))))
+    cy.intercept('/crop.html', {
+      headers: { 'content-type': 'text/html' },
+      body:
+        '<style>.cropper {position:relative;width:320px;height:240px}</style>' +
+        '<div id="root"></div><script src="/output.js"></script>',
+    })
+    cy.task('bundleOutputExample', outputExampleCode).then((body) => {
+      cy.intercept('/output.js', { headers: { 'content-type': 'text/javascript' }, body })
+    })
+    cy.visit('/crop.html')
+    cy.window().invoke('showImage', '/red.svg')
+    cy.contains('button', 'Show cropped image').click()
+    cy.get('img[alt="Cropped result"]').should('be.visible')
+    cy.window().invoke('showImage', '/blue.svg')
+    cy.get('img[src="/blue.svg"]').should('have.prop', 'complete', false)
+    cy.contains('button', 'Show cropped image').then(($button) => {
+      release()
+      expect($button).to.be.disabled
+      expect($button.parent().find('img[alt="Cropped result"]')).to.have.length(0)
+    })
+    cy.contains('button', 'Show cropped image').should('be.enabled').click()
+    cy.get('img[alt="Cropped result"]')
+      .should('be.visible')
+      .then(async ([result]) => {
+        await result.decode()
+        const ctx = document.createElement('canvas').getContext('2d')
+        ctx.drawImage(result, 0, 0, 1, 1)
+        expectPixel(ctx, 0, 0, [0, 0, 255])
+      })
+  })
+
   for (const source of ['URL', 'mounted image']) {
     it(`exports the center of a rotated percentage-sized SVG from a ${source}`, async () => {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 3200 3200">

@@ -29,18 +29,27 @@ export default function CropperExample({
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
+  const [imageLoaded, setImageLoaded] = useState(false)
   const [imageRef, setImageRef] = useState<RefObject<HTMLImageElement> | null>(null)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [croppedImage, setCroppedImage] = useState<string | null>(null)
 
   const isVideo = media === 'video'
 
+  const canExport = !isVideo && imageLoaded && croppedAreaPixels !== null
+
   async function showCroppedImage() {
-    if (!croppedAreaPixels || isVideo || !imageRef?.current) {
+    const source = imageRef?.current
+    if (!canExport || !source?.complete || !source.naturalWidth) {
       return
     }
 
-    setCroppedImage(await getCroppedImg(imageRef.current, croppedAreaPixels, rotation))
+    const result = await getCroppedImg(source, croppedAreaPixels, rotation)
+    if (imageRef?.current === source) {
+      setCroppedImage(result)
+    } else if (result) {
+      URL.revokeObjectURL(result)
+    }
   }
 
   function onCropComplete(_: Area, croppedPixels: Area) {
@@ -54,6 +63,8 @@ export default function CropperExample({
       return
     }
 
+    setImageLoaded(false)
+    setCroppedAreaPixels(null)
     setImage(URL.createObjectURL(file))
     setCroppedImage(null)
   }
@@ -62,8 +73,12 @@ export default function CropperExample({
     <div className="example-shell">
       <div className="cropper-stage">
         <Cropper
+          key={image}
           image={isVideo ? undefined : image}
           setImageRef={setImageRef}
+          onMediaLoaded={({ naturalWidth, naturalHeight }) => {
+            setImageLoaded(naturalWidth > 0 && naturalHeight > 0)
+          }}
           mediaProps={output && !isVideo ? { crossOrigin: 'anonymous' } : undefined}
           video={isVideo ? defaultVideo : undefined}
           crop={crop}
@@ -103,7 +118,11 @@ export default function CropperExample({
           />
         </label>
         {upload ? <input type="file" accept="image/*" onChange={onFileChange} /> : null}
-        {output ? <button onClick={showCroppedImage}>Show cropped image</button> : null}
+        {output ? (
+          <button disabled={!canExport} onClick={showCroppedImage}>
+            Show cropped image
+          </button>
+        ) : null}
       </ControlGroup>
 
       {croppedImage ? (
