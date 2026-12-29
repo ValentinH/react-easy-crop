@@ -2,12 +2,13 @@ import type { Area } from 'react-easy-crop'
 import { getRadianAngle, rotateSize } from '../../../src/helpers'
 
 export async function getCroppedImg(
-  imageSrc: string,
+  imageSrc: string | HTMLImageElement,
   pixelCrop: Area,
   rotation = 0,
   flip = { horizontal: false, vertical: false }
 ): Promise<string | null> {
-  const image = await createImage(imageSrc)
+  // A percentage-sized SVG can have different natural dimensions when loaded off the page.
+  const image = typeof imageSrc === 'string' ? await createImage(imageSrc) : imageSrc
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
 

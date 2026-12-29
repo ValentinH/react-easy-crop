@@ -37,7 +37,7 @@ export default function BasicExample({ image }: BasicExampleProps) {
   )
 }`
 
-export const outputExampleCode = `import { useState } from 'react'
+export const outputExampleCode = `import { type RefObject, useState } from 'react'
 import Cropper, { type Area, type Point } from 'react-easy-crop'
 
 type OutputExampleProps = {
@@ -48,6 +48,7 @@ export default function OutputExample({ image }: OutputExampleProps) {
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
+  const [imageRef, setImageRef] = useState<RefObject<HTMLImageElement> | null>(null)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [croppedImage, setCroppedImage] = useState<string | null>(null)
 
@@ -56,11 +57,11 @@ export default function OutputExample({ image }: OutputExampleProps) {
   }
 
   async function showCroppedImage() {
-    if (!croppedAreaPixels) {
+    if (!croppedAreaPixels || !imageRef?.current) {
       return
     }
 
-    setCroppedImage(await getCroppedImg(image, croppedAreaPixels, rotation))
+    setCroppedImage(await getCroppedImg(imageRef.current, croppedAreaPixels, rotation))
   }
 
   return (
@@ -68,6 +69,8 @@ export default function OutputExample({ image }: OutputExampleProps) {
       <div className="cropper">
         <Cropper
           image={image}
+          setImageRef={setImageRef}
+          mediaProps={{ crossOrigin: 'anonymous' }}
           crop={crop}
           zoom={zoom}
           rotation={rotation}
@@ -87,12 +90,13 @@ export default function OutputExample({ image }: OutputExampleProps) {
 }
 
 async function getCroppedImg(
-  imageSrc: string,
+  imageSrc: string | HTMLImageElement,
   pixelCrop: Area,
   rotation = 0,
   flip = { horizontal: false, vertical: false }
 ) {
-  const image = await createImage(imageSrc)
+  // A percentage-sized SVG can have different natural dimensions when loaded off the page.
+  const image = typeof imageSrc === 'string' ? await createImage(imageSrc) : imageSrc
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
 

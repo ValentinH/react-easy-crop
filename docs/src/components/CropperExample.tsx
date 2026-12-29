@@ -1,5 +1,5 @@
 import useBaseUrl from '@docusaurus/useBaseUrl'
-import { type ChangeEvent, useState } from 'react'
+import { type ChangeEvent, type RefObject, useState } from 'react'
 import Cropper, { type Area, type Point } from 'react-easy-crop'
 import { ControlGroup } from './ExampleFrame'
 import { getCroppedImg } from './cropImage'
@@ -29,17 +29,18 @@ export default function CropperExample({
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
+  const [imageRef, setImageRef] = useState<RefObject<HTMLImageElement> | null>(null)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [croppedImage, setCroppedImage] = useState<string | null>(null)
 
   const isVideo = media === 'video'
 
   async function showCroppedImage() {
-    if (!croppedAreaPixels || isVideo) {
+    if (!croppedAreaPixels || isVideo || !imageRef?.current) {
       return
     }
 
-    setCroppedImage(await getCroppedImg(image, croppedAreaPixels, rotation))
+    setCroppedImage(await getCroppedImg(imageRef.current, croppedAreaPixels, rotation))
   }
 
   function onCropComplete(_: Area, croppedPixels: Area) {
@@ -62,6 +63,8 @@ export default function CropperExample({
       <div className="cropper-stage">
         <Cropper
           image={isVideo ? undefined : image}
+          setImageRef={setImageRef}
+          mediaProps={output && !isVideo ? { crossOrigin: 'anonymous' } : undefined}
           video={isVideo ? defaultVideo : undefined}
           crop={crop}
           zoom={zoom}

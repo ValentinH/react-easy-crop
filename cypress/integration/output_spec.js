@@ -42,21 +42,31 @@ function expectPixel(ctx, x, y, rgb) {
 }
 
 describe('Cropped output example', () => {
-  it('exports the center of a percentage-sized SVG from a rotated crop', async () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 3200 3200">
-      <rect width="3200" height="3200" fill="blue" />
-      <circle cx="1600" cy="1600" r="200" fill="red" />
-    </svg>`
-    const image = new Image()
-    image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`
-    await image.decode()
-
-    // The crop coordinates are relative to the rotated bounding box.
-    const center = Math.round(image.naturalWidth / Math.sqrt(2))
-    const area = { x: center - 10, y: center - 10, width: 20, height: 20 }
-    const result = await exportCrop(image.src, area, 45)
-    expectPixel(result, 10, 10, [255, 0, 0])
-  })
+  for (const source of ['URL', 'mounted image']) {
+    it(`exports the center of a rotated percentage-sized SVG from a ${source}`, async () => {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 3200 3200">
+        <rect width="3200" height="3200" fill="blue" />
+        <circle cx="1600" cy="1600" r="200" fill="red" />
+      </svg>`
+      const image = new Image()
+      image.src = `data:image/svg+xml,${encodeURIComponent(svg)}`
+      if (source === 'mounted image') {
+        // WebKit can give this SVG different natural dimensions inside the cropper.
+        image.style.width = image.style.height = '295px'
+        document.body.appendChild(image)
+      }
+      try {
+        await image.decode()
+        // The crop coordinates are relative to the rotated bounding box.
+        const center = Math.round(image.naturalWidth / Math.sqrt(2))
+        const area = { x: center - 10, y: center - 10, width: 20, height: 20 }
+        const result = await exportCrop(source === 'URL' ? image.src : image, area, 45)
+        expectPixel(result, 10, 10, [255, 0, 0])
+      } finally {
+        image.remove()
+      }
+    })
+  }
 
   it('keeps an off-center raster crop aligned after a flip and rotation', async () => {
     const src = png(160, 100, [
