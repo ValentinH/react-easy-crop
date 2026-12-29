@@ -37,7 +37,7 @@ export default function BasicExample({ image }: BasicExampleProps) {
   )
 }`
 
-export const outputExampleCode = `import { useState } from 'react'
+export const outputExampleCode = `import { type RefObject, useState } from 'react'
 import Cropper, { type Area, type Point } from 'react-easy-crop'
 
 type OutputExampleProps = {
@@ -45,9 +45,16 @@ type OutputExampleProps = {
 }
 
 export default function OutputExample({ image }: OutputExampleProps) {
+  // Reset the crop coordinates and preview even if both images have the same dimensions.
+  return <ImageCrop key={image} image={image} />
+}
+
+function ImageCrop({ image }: OutputExampleProps) {
   const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
   const [zoom, setZoom] = useState(1)
   const [rotation, setRotation] = useState(0)
+  const [imageLoaded, setImageLoaded] = useState(false)
+  const [imageRef, setImageRef] = useState<RefObject<HTMLImageElement> | null>(null)
   const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
   const [croppedImage, setCroppedImage] = useState<string | null>(null)
 
@@ -55,12 +62,20 @@ export default function OutputExample({ image }: OutputExampleProps) {
     setCroppedAreaPixels(croppedPixels)
   }
 
+  const canExport = imageLoaded && croppedAreaPixels !== null
+
   async function showCroppedImage() {
-    if (!croppedAreaPixels) {
+    const source = imageRef?.current
+    if (!canExport || !source?.complete || !source.naturalWidth) {
       return
     }
 
-    setCroppedImage(await getCroppedImg(image, croppedAreaPixels, rotation))
+    const result = await getCroppedImg(source, croppedAreaPixels, rotation)
+    if (imageRef?.current === source) {
+      setCroppedImage(result)
+    } else if (result) {
+      URL.revokeObjectURL(result)
+    }
   }
 
   return (
@@ -68,6 +83,11 @@ export default function OutputExample({ image }: OutputExampleProps) {
       <div className="cropper">
         <Cropper
           image={image}
+          setImageRef={setImageRef}
+          onMediaLoaded={({ naturalWidth, naturalHeight }) => {
+            setImageLoaded(naturalWidth > 0 && naturalHeight > 0)
+          }}
+          mediaProps={{ crossOrigin: 'anonymous' }}
           crop={crop}
           zoom={zoom}
           rotation={rotation}
@@ -79,7 +99,9 @@ export default function OutputExample({ image }: OutputExampleProps) {
         />
       </div>
 
-      <button onClick={showCroppedImage}>Show cropped image</button>
+      <button disabled={!canExport} onClick={showCroppedImage}>
+        Show cropped image
+      </button>
 
       {croppedImage ? <img src={croppedImage} alt="Cropped result" /> : null}
     </>
@@ -87,12 +109,13 @@ export default function OutputExample({ image }: OutputExampleProps) {
 }
 
 async function getCroppedImg(
-  imageSrc: string,
+  imageSrc: string | HTMLImageElement,
   pixelCrop: Area,
   rotation = 0,
   flip = { horizontal: false, vertical: false }
 ) {
-  const image = await createImage(imageSrc)
+  // A percentage-sized SVG can have different natural dimensions when loaded off the page.
+  const image = typeof imageSrc === 'string' ? await createImage(imageSrc) : imageSrc
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
 
@@ -100,42 +123,21 @@ async function getCroppedImg(
     return null
   }
 
-  const rotRad = getRadianAngle(rotation)
-  const { width: bBoxWidth, height: bBoxHeight } = rotateSize(image.width, image.height, rotation)
+  const { naturalWidth: width, naturalHeight: height } = image
+  const bounds = rotateSize(width, height, rotation)
+  canvas.width = pixelCrop.width
+  canvas.height = pixelCrop.height
 
-  canvas.width = bBoxWidth
-  canvas.height = bBoxHeight
-
-  ctx.translate(bBoxWidth / 2, bBoxHeight / 2)
-  ctx.rotate(rotRad)
+  // Place the rotated image relative to the crop's top-left corner.
+  ctx.translate(bounds.width / 2 - pixelCrop.x, bounds.height / 2 - pixelCrop.y)
+  ctx.rotate(getRadianAngle(rotation))
   ctx.scale(flip.horizontal ? -1 : 1, flip.vertical ? -1 : 1)
-  ctx.translate(-image.width / 2, -image.height / 2)
-  ctx.drawImage(image, 0, 0)
 
-  const croppedCanvas = document.createElement('canvas')
-  const croppedCtx = croppedCanvas.getContext('2d')
-
-  if (!croppedCtx) {
-    return null
-  }
-
-  croppedCanvas.width = pixelCrop.width
-  croppedCanvas.height = pixelCrop.height
-
-  croppedCtx.drawImage(
-    canvas,
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height,
-    0,
-    0,
-    pixelCrop.width,
-    pixelCrop.height
-  )
+  // Give percentage-sized SVGs the same viewport used to compute croppedAreaPixels.
+  ctx.drawImage(image, -width / 2, -height / 2, width, height)
 
   return new Promise<string | null>((resolve) => {
-    croppedCanvas.toBlob((file) => {
+    canvas.toBlob((file) => {
       resolve(file ? URL.createObjectURL(file) : null)
     }, 'image/jpeg')
   })

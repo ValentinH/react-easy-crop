@@ -2,12 +2,13 @@ import type { Area } from 'react-easy-crop'
 import { getRadianAngle, rotateSize } from '../../../src/helpers'
 
 export async function getCroppedImg(
-  imageSrc: string,
+  imageSrc: string | HTMLImageElement,
   pixelCrop: Area,
   rotation = 0,
   flip = { horizontal: false, vertical: false }
 ): Promise<string | null> {
-  const image = await createImage(imageSrc)
+  // A percentage-sized SVG can have different natural dimensions when loaded off the page.
+  const image = typeof imageSrc === 'string' ? await createImage(imageSrc) : imageSrc
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')
 
@@ -15,42 +16,21 @@ export async function getCroppedImg(
     return null
   }
 
-  const rotRad = getRadianAngle(rotation)
-  const { width: bBoxWidth, height: bBoxHeight } = rotateSize(image.width, image.height, rotation)
+  const { naturalWidth: width, naturalHeight: height } = image
+  const bounds = rotateSize(width, height, rotation)
+  canvas.width = pixelCrop.width
+  canvas.height = pixelCrop.height
 
-  canvas.width = bBoxWidth
-  canvas.height = bBoxHeight
-
-  ctx.translate(bBoxWidth / 2, bBoxHeight / 2)
-  ctx.rotate(rotRad)
+  // Place the rotated image relative to the crop's top-left corner.
+  ctx.translate(bounds.width / 2 - pixelCrop.x, bounds.height / 2 - pixelCrop.y)
+  ctx.rotate(getRadianAngle(rotation))
   ctx.scale(flip.horizontal ? -1 : 1, flip.vertical ? -1 : 1)
-  ctx.translate(-image.width / 2, -image.height / 2)
-  ctx.drawImage(image, 0, 0)
 
-  const croppedCanvas = document.createElement('canvas')
-  const croppedCtx = croppedCanvas.getContext('2d')
-
-  if (!croppedCtx) {
-    return null
-  }
-
-  croppedCanvas.width = pixelCrop.width
-  croppedCanvas.height = pixelCrop.height
-
-  croppedCtx.drawImage(
-    canvas,
-    pixelCrop.x,
-    pixelCrop.y,
-    pixelCrop.width,
-    pixelCrop.height,
-    0,
-    0,
-    pixelCrop.width,
-    pixelCrop.height
-  )
+  // Give percentage-sized SVGs the same viewport used to compute croppedAreaPixels.
+  ctx.drawImage(image, -width / 2, -height / 2, width, height)
 
   return new Promise((resolve) => {
-    croppedCanvas.toBlob((file) => {
+    canvas.toBlob((file) => {
       resolve(file ? URL.createObjectURL(file) : null)
     }, 'image/jpeg')
   })
