@@ -365,4 +365,40 @@ describe('Helpers', () => {
       expect(helpers.rotateSize(width, height, rotation)).toEqual(expected)
     })
   })
+
+  describe('parseSvgNaturalSize', () => {
+    test('uses the viewBox when width and height are percentages', () => {
+      const svg = '<svg width="100%" height="100%" viewBox="0 0 3200 3200"></svg>'
+      expect(helpers.parseSvgNaturalSize(svg)).toEqual({ width: 3200, height: 3200 })
+    })
+    test('uses the viewBox when width and height are missing', () => {
+      const svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0,0,640,480'></svg>"
+      expect(helpers.parseSvgNaturalSize(svg)).toEqual({ width: 640, height: 480 })
+    })
+    test('derives the missing dimension from the viewBox aspect ratio', () => {
+      const svg = '<svg width="800" height="100%" viewBox="0 0 1600 1200"></svg>'
+      expect(helpers.parseSvgNaturalSize(svg)).toEqual({ width: 800, height: 600 })
+    })
+    test('returns null when both dimensions are fixed', () => {
+      const svg = '<svg width="800" height="600" viewBox="0 0 1600 1200"></svg>'
+      expect(helpers.parseSvgNaturalSize(svg)).toBeNull()
+    })
+    test('returns null without a usable viewBox', () => {
+      expect(helpers.parseSvgNaturalSize('<svg width="100%"></svg>')).toBeNull()
+      expect(helpers.parseSvgNaturalSize('<html></html>')).toBeNull()
+    })
+  })
+
+  describe('isSvgImageSrc', () => {
+    test.each([
+      ['https://example.com/image.svg', true],
+      ['https://example.com/image.svg?v=2', true],
+      ['data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=', true],
+      ['blob:https://example.com/1234', true],
+      ['https://example.com/image.png', false],
+      ['https://example.com/svg/image.png', false],
+    ])('%s -> %s', (src, expected) => {
+      expect(helpers.isSvgImageSrc(src as string)).toBe(expected)
+    })
+  })
 })

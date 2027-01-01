@@ -332,3 +332,70 @@ export function classNames(...args: (boolean | string | number | undefined | voi
     .join(' ')
     .trim()
 }
+
+/**
+ * Whether an image source is likely to be an SVG, based on the URL alone.
+ * Blob URLs carry no type in the URL, so they are included and confirmed
+ * from the fetched content instead.
+ */
+export function isSvgImageSrc(src: string): boolean {
+  return /^data:image\/svg\+xml/i.test(src) || /^blob:/i.test(src) || /\.svg($|[?#])/i.test(src)
+}
+
+/**
+ * Natural size of an SVG whose width/height are missing or percentage-based.
+ * Browsers report a default size (300x150) for such SVGs instead of the
+ * viewBox size, which breaks crop calculations, so the viewBox dimensions
+ * are the intrinsic size. Returns null when the SVG declares fixed
+ * dimensions (the browser already reports those correctly) or has no usable
+ * viewBox.
+ */
+export function parseSvgNaturalSize(svgText: string): Size | null {
+  const svgTag = svgText.match(/<svg\b[^>]*>/i)
+  if (!svgTag) {
+    return null
+  }
+  const getAttr = (name: string) => {
+    const match = svgTag[0].match(new RegExp(`\b${name}\s*=\s*(?:"([^"]*)"|'([^']*)')`, 'i'))
+    return match ? (match[1] ?? match[2]).trim() : null
+  }
+  const viewBox = getAttr('viewBox')
+    ?.split(/[\s,]+/)
+    .filter(Boolean)
+    .map(Number)
+  if (!viewBox || viewBox.length !== 4 || viewBox.some((value) => !Number.isFinite(value))) {
+    return null
+  }
+  const [, , viewBoxWidth, viewBoxHeight] = viewBox
+  if (viewBoxWidth <= 0 || viewBoxHeight <= 0) {
+    return null
+  }
+
+  // A dimension is "fixed" when it is a plain number or px length. Percentages
+  // and `auto` leave the browser without an intrinsic size; other units
+  // (em, pt, ...) are resolved by the browser, so they count as fixed too,
+  // just not derivable here.
+  const parseDimension = (value: string | null) => {
+    if (value === null || value === '' || value.toLowerCase() === 'auto' || value.endsWith('%')) {
+      return { fixed: false, px: null as number | null }
+    }
+    const px = value.match(/^([0-9]*\.?[0-9]+)(px)?$/i)
+    return { fixed: true, px: px ? Number(px[1]) : null }
+  }
+  const width = parseDimension(getAttr('width'))
+  const height = parseDimension(getAttr('height'))
+
+  if (width.fixed && height.fixed) {
+    return null
+  }
+  if (width.px !== null && width.px > 0) {
+    return { width: width.px, height: (width.px * viewBoxHeight) / viewBoxWidth }
+  }
+  if (height.px !== null && height.px > 0) {
+    return { width: (height.px * viewBoxWidth) / viewBoxHeight, height: height.px }
+  }
+  if (width.fixed || height.fixed) {
+    return null
+  }
+  return { width: viewBoxWidth, height: viewBoxHeight }
+}

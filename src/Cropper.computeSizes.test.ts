@@ -22,11 +22,17 @@ function mockContainer(rect: typeof fullRect) {
   return { getBoundingClientRect: () => rect } as unknown as HTMLDivElement
 }
 
-function createCropper(rect: typeof fullRect, naturalWidth: number, naturalHeight: number) {
+function createCropper(
+  rect: typeof fullRect,
+  naturalWidth: number,
+  naturalHeight: number,
+  image?: string
+) {
   const cropper = new Cropper({
     ...Cropper.defaultProps,
     crop: { x: 0, y: 0 },
     onCropChange: vi.fn(),
+    image,
   })
   cropper.containerRef = mockContainer(rect)
   cropper.imageRef = {
@@ -48,6 +54,29 @@ describe('Cropper container size', () => {
 
     expect(cropper.computeSizes()).toEqual({ width: 400, height: 300 })
     expect(cropper.mediaSize).toMatchObject({ width: 400, height: 300 })
+  })
+
+  test('uses the viewBox size for an SVG without fixed dimensions', async () => {
+    vi.stubGlobal('getComputedStyle', () => borderBoxStyle)
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        text: async () => '<svg width="100%" height="100%" viewBox="0 0 3200 3200"></svg>',
+      }))
+    )
+    // Browsers report a default 300x150 natural size for such SVGs.
+    const cropper = createCropper(fullRect, 300, 150, 'https://example.com/image.svg')
+
+    cropper.onMediaLoad()
+
+    await vi.waitFor(() => expect(cropper.mediaSize.naturalWidth).toBe(3200))
+    expect(cropper.mediaSize).toEqual({
+      width: 300,
+      height: 300,
+      naturalWidth: 3200,
+      naturalHeight: 3200,
+    })
   })
 
   test('refreshes the container rect when the container position is saved', () => {
