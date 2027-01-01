@@ -21,6 +21,8 @@ import {
   classNames,
   clamp,
   getLayoutSize,
+  isSvgImageSrc,
+  parseSvgNaturalSize,
 } from './helpers'
 import cssStyles from './styles.css?raw'
 
@@ -142,6 +144,10 @@ class Cropper extends React.Component<CropperProps, State> {
   currentWindow: Window | null = typeof window !== 'undefined' ? window : null
   resizeObserver: ResizeObserver | null = null
   previousCropSize: Size | null = null
+  // Intrinsic size parsed from an SVG without fixed dimensions, keyed by src.
+  // Browsers report a default 300x150 natural size for such SVGs, so the
+  // viewBox size is used instead once it has been fetched and parsed.
+  svgNaturalSize: { src: string; size: Size } | null = null
   isInitialized = false
   dragInteractionSource: CropperInteractionSource | null = null
 
@@ -300,6 +306,22 @@ class Cropper extends React.Component<CropperProps, State> {
   }
 
   onMediaLoad = () => {
+    const src = this.props.image
+    if (src && isSvgImageSrc(src) && this.svgNaturalSize?.src !== src) {
+      // Resolve the SVG's intrinsic size before computing sizes, otherwise
+      // the browser's default natural size gives a wrong crop area. If the
+      // image changed in the meantime, its own load event will handle it.
+      this.resolveSvgNaturalSize(src).then(() => {
+        if (this.props.image === src) {
+          this.onMediaLoaded()
+        }
+      })
+      return
+    }
+    this.onMediaLoaded()
+  }
+
+  onMediaLoaded = () => {
     const cropSize = this.computeSizes()
 
     if (cropSize) {
@@ -311,6 +333,38 @@ class Cropper extends React.Component<CropperProps, State> {
 
     if (this.props.onMediaLoaded) {
       this.props.onMediaLoaded(this.mediaSize)
+    }
+  }
+
+  resolveSvgNaturalSize = async (src: string) => {
+    try {
+      const response = await fetch(src)
+      if (!response.ok) {
+        return
+      }
+      const size = parseSvgNaturalSize(await response.text())
+      if (size) {
+        this.svgNaturalSize = { src, size }
+      }
+    } catch {
+      // Cross-origin SVGs without CORS headers cannot be fetched; fall back
+      // to the natural size reported by the browser.
+    }
+  }
+
+  getNaturalSize = (): Size => {
+    if (this.imageRef.current) {
+      if (this.svgNaturalSize && this.svgNaturalSize.src === this.props.image) {
+        return this.svgNaturalSize.size
+      }
+      return {
+        width: this.imageRef.current.naturalWidth,
+        height: this.imageRef.current.naturalHeight,
+      }
+    }
+    return {
+      width: this.videoRef.current?.videoWidth || 0,
+      height: this.videoRef.current?.videoHeight || 0,
     }
   }
 
@@ -358,10 +412,7 @@ class Cropper extends React.Component<CropperProps, State> {
         this.containerRect = this.containerRef.getBoundingClientRect()
         const containerSize = getLayoutSize(this.containerRef)
         const containerAspect = containerSize.width / containerSize.height
-        const naturalWidth =
-          this.imageRef.current?.naturalWidth || this.videoRef.current?.videoWidth || 0
-        const naturalHeight =
-          this.imageRef.current?.naturalHeight || this.videoRef.current?.videoHeight || 0
+        const { width: naturalWidth, height: naturalHeight } = this.getNaturalSize()
         const mediaAspect = naturalWidth / naturalHeight
 
         return mediaAspect < containerAspect ? 'horizontal-cover' : 'vertical-cover'
@@ -379,10 +430,7 @@ class Cropper extends React.Component<CropperProps, State> {
       this.saveContainerPosition()
       const containerSize = getLayoutSize(this.containerRef)
       const containerAspect = containerSize.width / containerSize.height
-      const naturalWidth =
-        this.imageRef.current?.naturalWidth || this.videoRef.current?.videoWidth || 0
-      const naturalHeight =
-        this.imageRef.current?.naturalHeight || this.videoRef.current?.videoHeight || 0
+      const { width: naturalWidth, height: naturalHeight } = this.getNaturalSize()
       const isMediaScaledDown =
         mediaRef.offsetWidth < naturalWidth || mediaRef.offsetHeight < naturalHeight
       const mediaAspect = naturalWidth / naturalHeight
