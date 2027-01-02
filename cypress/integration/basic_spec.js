@@ -55,12 +55,12 @@ describe('Basic assertions', function () {
 
   it('should preserve crop position after window resize', function () {
     cy.get('[data-testid=container]').dragAndDrop({ x: 1000, y: 0 })
-    cy.get('#crop-area-x').then(($el) => {
-      const initialX = $el.text()
-      cy.setViewportStable(500, 500)
-      cy.setViewportStable(1000, 1000)
-      cy.get('#crop-area-x').should('contain', initialX)
-    })
+    cy.get('#crop-area-x').should('have.text', '0')
+
+    cy.setViewportStable(500, 500)
+    cy.get('#crop-area-x').should('have.text', '0')
+    cy.setViewportStable(1000, 1000)
+    cy.get('#crop-area-x').should('have.text', '0')
     cy.percySnapshot()
   })
 
