@@ -478,6 +478,15 @@
         "test",
         "code"
       ]
+    },
+    {
+      "login": "nateEc",
+      "name": "Yukun Shan",
+      "avatar_url": "https://avatars.githubusercontent.com/u/92423096?v=4",
+      "profile": "https://nateec.github.io/",
+      "contributions": [
+        "doc"
+      ]
     }
   ],
   "contributorsPerLine": 7,
