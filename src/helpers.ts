@@ -242,10 +242,8 @@ export function getInitialCropFromCroppedAreaPixels(
     maxZoom
   )
 
-  const cropZoom =
-    cropSize.height > cropSize.width
-      ? cropSize.height / croppedAreaPixels.height
-      : cropSize.width / croppedAreaPixels.width
+  // use the clamped zoom, otherwise the crop position doesn't match the zoom when a limit is reached
+  const cropZoom = zoom * getMediaZoom(mediaSize)
 
   const crop = {
     x:

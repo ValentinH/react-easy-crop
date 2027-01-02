@@ -300,6 +300,31 @@ describe('Helpers', () => {
       expect(crop).toEqual({ x: 1000, y: 600 })
       expect(zoom).toEqual(1)
     })
+
+    test.each([
+      // needs a zoom of 10
+      ['maxZoom', { width: 200, height: 120, x: 1200, y: 300 }, 1, 3, 3, { x: -450, y: 360 }],
+      // needs a zoom of 1.25
+      ['minZoom', { width: 1600, height: 960, x: 300, y: 60 }, 2, 3, 2, { x: -100, y: 60 }],
+    ])(
+      'should keep the center of the area when the zoom is limited by %s',
+      (_, croppedAreaPixels, minZoom, maxZoom, expectedZoom, expectedCrop) => {
+        const imgSize = { width: 1000, height: 600, naturalWidth: 2000, naturalHeight: 1200 }
+        const cropSize = { width: 1000, height: 600 }
+
+        const { crop, zoom } = helpers.getInitialCropFromCroppedAreaPixels(
+          croppedAreaPixels,
+          imgSize,
+          0,
+          cropSize,
+          minZoom,
+          maxZoom
+        )
+
+        expect(zoom).toEqual(expectedZoom)
+        expect(crop).toEqual(expectedCrop)
+      }
+    )
   })
 
   describe('getCenter', () => {
