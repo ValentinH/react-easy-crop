@@ -487,6 +487,16 @@
       "contributions": [
         "doc"
       ]
+    },
+    {
+      "login": "Hellotravisss",
+      "name": "Travis Zhang",
+      "avatar_url": "https://avatars.githubusercontent.com/u/113403379?v=4",
+      "profile": "https://traviszhang.com/",
+      "contributions": [
+        "test",
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,

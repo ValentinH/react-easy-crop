@@ -311,6 +311,7 @@ Thanks goes to these wonderful people ([emoji key](https://allcontributors.org/d
   <tr>
     <td align="center"><a href="https://bra31k.dev/"><img src="https://avatars.githubusercontent.com/u/17856612?v=4?s=100" width="100px;" alt=""/><br /><sub><b>Sergei Patrakeev</b></sub></a><br /><a href="https://github.com/ValentinH/react-easy-crop/commits?author=bra31k" title="Documentation">📖</a> <a href="https://github.com/ValentinH/react-easy-crop/commits?author=bra31k" title="Tests">⚠️</a> <a href="https://github.com/ValentinH/react-easy-crop/commits?author=bra31k" title="Code">💻</a></td>
     <td align="center"><a href="https://nateec.github.io/"><img src="https://avatars.githubusercontent.com/u/92423096?v=4?s=100" width="100px;" alt=""/><br /><sub><b>Yukun Shan</b></sub></a><br /><a href="https://github.com/ValentinH/react-easy-crop/commits?author=nateEc" title="Documentation">📖</a></td>
+    <td align="center"><a href="https://traviszhang.com/"><img src="https://avatars.githubusercontent.com/u/113403379?v=4?s=100" width="100px;" alt=""/><br /><sub><b>Travis Zhang</b></sub></a><br /><a href="https://github.com/ValentinH/react-easy-crop/commits?author=Hellotravisss" title="Tests">⚠️</a> <a href="https://github.com/ValentinH/react-easy-crop/commits?author=Hellotravisss" title="Code">💻</a></td>
   </tr>
 </table>
 
